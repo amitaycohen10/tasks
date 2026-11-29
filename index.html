@@ -688,6 +688,16 @@ body.ldragging .dz.zover, .dz.zover { background: var(--accent); color: var(--ac
 .fmc { position: relative; aspect-ratio: 1; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; font-size: 14px; color: var(--ink); display: grid; place-items: center; }
 .fmc.past { opacity: .45; } .fmc.today { border: 2px solid var(--accent); font-weight: 700; } .fmc.has { background: color-mix(in srgb, #e0a800 18%, var(--surface)); }
 .fmc.on { background: #e0a800; color: #fff; border-color: #e0a800; } .fmc i { position: absolute; top: 2px; inset-inline-end: 3px; font-style: normal; font-size: 10px; font-weight: 700; color: #b07d00; } .fmc.on i { color: #fff; }
+.pcard { padding: 14px; display: block; } .pcard p { margin: 0 0 8px; line-height: 1.6; } .pcard .btn { justify-content: center; }
+.shtag { background: color-mix(in srgb, #3a73c9 14%, var(--surface)); color: #2c5aa0; border-radius: 999px; padding: 0 7px; font-weight: 700; font-size: 11.5px; }
+.shbox { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #3a73c9 10%, var(--surface)); font-size: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.shbtns { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; } .shbtns .btn { border-color: color-mix(in srgb, #3a73c9 40%, var(--line)); }
+.plist { display: grid; gap: 6px; margin: 8px 0; } .prow { display: flex; gap: 10px; align-items: center; } .prow > span:nth-child(2) { flex: 1; display: grid; } .prow small { color: var(--muted); }
+.pav { width: 34px; height: 34px; border-radius: 50%; background: #3a73c9; color: #fff; display: grid; place-items: center; font-weight: 700; }
+.pinvite, .pjoin { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pjoin .btn { flex: none; } .pjoin input { min-width: 0; flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 16px; background: var(--surface-2); }
+.pcode { font-family: monospace; font-size: 26px; letter-spacing: 4px; font-weight: 700; text-align: center; background: var(--surface-2); border-radius: 12px; padding: 8px; direction: ltr; }
+.shwarn { background: color-mix(in srgb, var(--p3) 12%, var(--surface)); border-radius: 10px; padding: 8px 10px; }
 .impcard { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
 .impcard .tx { flex: 1; min-width: 200px; display: grid; gap: 2px; }
 .impcard .tx b { font-family: var(--display); font-weight: 600; }
@@ -895,7 +905,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 /* ---------------- storage ---------------- */
 function notice(msg) { var n = document.getElementById("notice"); n.hidden = !msg; n.textContent = msg || ""; }
 
-var APP_VERSION = "32";
+var APP_VERSION = "34";
 var FB_CONFIG = {
   apiKey: "AIzaSyA4HSN0QWBiOaNb0mTLwANyqkb7RTybdzk",
   authDomain: "loz-and-mecimot.firebaseapp.com",
@@ -915,21 +925,29 @@ function fbStore(uid) {
     if (e && e.code === "permission-denied") notice("אין הרשאה לשמור. נסה להתנתק ולהיכנס שוב.");
     else notice("שינוי לא נשמר. בדוק את החיבור לאינטרנט ונסה שוב.");
   }
+  var mine = {}, shd = {}, shCol = fsdb.collection("shared");
+  function merged() { S.tasks = Object.assign({}, mine, shd); }
   var u1 = col.onSnapshot(function (snap) {
     var t = {}; snap.forEach(function (d) { t[d.id] = d.data(); });
-    S.tasks = t; loaded = true; clearTimeout(timer); notice(""); render(); setTimeout(inboxSweep, 300);
+    mine = t; merged(); loaded = true; clearTimeout(timer); notice(""); render(); setTimeout(inboxSweep, 300);
   }, function (e) { clearTimeout(timer); fail(e); });
+  var u3 = function () {};
+  try { u3 = shCol.where("members", "array-contains", uid).onSnapshot(function (snap) {
+    var t = {}; snap.forEach(function (d) { t["sh_" + d.id] = Object.assign(d.data(), { _sh: d.id }); });
+    shd = t; S.shareErr = false; merged(); render();
+  }, function (e) { if (e && e.code === "permission-denied") S.shareErr = true; }); } catch (e) {}
+  var u4 = watchInvites(uid) || function () {};
   var u2 = setRef.onSnapshot(function (d) {
     var data = d.exists ? d.data() : null;
     S.settings = Object.assign({ projects: [], habits: [], templates: [] }, data || {}); render();
   }, function () {});
   return {
-    put: function (id, t) { if (t.date && t.week) t = Object.assign({}, t, { week: "" }); if (t.inbox && (t.date || t.week) && !t.done) { t = Object.assign({}, t, { inbox: false, fromInbox: true, backFrom: "" }); } t = clean(t); S.tasks[id] = t; col.doc(id).set(t).catch(fail); render(); },
-    del: function (id) { delete S.tasks[id]; col.doc(id).delete().catch(fail); render(); },
+    put: function (id, t) { if (t.date && t.week) t = Object.assign({}, t, { week: "" }); if (t.inbox && (t.date || t.week) && !t.done) { t = Object.assign({}, t, { inbox: false, fromInbox: true, backFrom: "" }); } t = clean(t); S.tasks[id] = t; if (isSh(id)) { var sd = Object.assign({}, t); delete sd._sh; if (sd.done && !sd.doneBy && S.user) sd.doneBy = S.user.name || S.user.email; if (!sd.done) sd.doneBy = ""; shd[id] = Object.assign({}, sd, { _sh: id.slice(3) }); S.tasks[id] = shd[id]; shCol.doc(id.slice(3)).set(sd).catch(fail); render(); return; } mine[id] = t; col.doc(id).set(t).catch(fail); render(); },
+    del: function (id) { delete S.tasks[id]; if (isSh(id)) { delete shd[id]; shCol.doc(id.slice(3)).delete().catch(fail); } else { delete mine[id]; col.doc(id).delete().catch(fail); } render(); },
     putSettings: function (s) { s = clean(s); S.settings = Object.assign({}, S.settings, s); setRef.set(s, { merge: true }).catch(fail); render(); },
     putMany: function (items) {
       items = items.map(function (it) { return { id: it.id, t: clean(it.t) }; });
-      items.forEach(function (it) { S.tasks[it.id] = it.t; });
+      items.forEach(function (it) { S.tasks[it.id] = it.t; mine[it.id] = it.t; });
       for (var i = 0; i < items.length; i += 400) {
         var b = fsdb.batch();
         items.slice(i, i + 400).forEach(function (it) { b.set(col.doc(it.id), it.t); });
@@ -937,7 +955,7 @@ function fbStore(uid) {
       }
       render();
     },
-    stop: function () { u1(); u2(); clearTimeout(timer); }
+    stop: function () { u1(); u2(); u3(); u4(); clearTimeout(timer); }
   };
 }
 var LOGIN_ERR = {
@@ -972,11 +990,13 @@ function connect() {
   auth.onAuthStateChanged(function (u) {
     if (store && store.stop) store.stop();
     if (u) {
-      S.user = { email: u.email || "", name: u.displayName || "" };
+      S.user = { email: u.email || "", name: u.displayName || "" }; S.uid = u.uid;
       loaded = false; store = fbStore(u.uid);
       document.getElementById("login").hidden = true;
       render();
       watchCal();
+      S.myInvite = lsGet("myday-invite", "");
+      var jc = new URLSearchParams(location.search).get("join"); if (jc) { history.replaceState(null, "", location.pathname); setTimeout(function () { joinWithCode(jc); }, 1500); }
     } else {
       store = null; S.user = null; S.tasks = {}; S.settings = { projects: [] };
       showLogin("המשימות שלך, בטלפון ובמחשב. היכנס עם חשבון Google כדי להתחיל.", true);
@@ -1147,6 +1167,7 @@ function taskRow(t, o) {
   if (t.follow && !t.follow.closed) meta.push('<span class="trig" style="color:#b07d00">🔁 במעקב' + (t.follow.at ? " עד " + relDate(t.follow.at) : "") + "</span>");
   if (t.first && !t.done && !(t.subs || []).some(function (s) { return s.t === t.first && s.d; })) meta.push('<span class="trig">👣 ' + esc(t.first) + "</span>");
   if (t.shared) meta.push("<span>🤝</span>");
+  if (t._sh) meta.push('<span class="shtag">👥 משותף' + (t.done && t.doneBy ? " · " + esc(t.doneBy) : "") + "</span>");
   if (t.status === "waiting") meta.push("<span>⏳ מחכה</span>");
   if (t.status === "someday") meta.push("<span>💭 אולי פעם</span>");
   if (t.est) meta.push("<span>" + ic("clock") + (t.est < 60 ? t.est + " דק׳" : t.est / 60 + " ש׳") + "</span>");
@@ -1828,6 +1849,8 @@ function buildDetail() {
   h += '<div class="d-row"><span class="lab">' + ic("subs") + "שלבים" + (t.subs && t.subs.length ? " (" + t.subs.filter(function (s) { return s.d; }).length + "/" + t.subs.length + ")" : "") + '</span><div class="subs">' +
     (t.subs || []).map(function (s, i) { return '<div class="sub' + (s.d ? " done" : "") + '"><button class="cb" data-dact="subToggle" data-i="' + i + '" aria-label="סימון שלב">' + ic("check") + '</button><label for="sub' + i + '" class="sr">שלב</label><input type="text" id="sub' + i + '" data-sub="' + i + '" value="' + esc(s.t) + '"><button class="del" data-dact="subDel" data-i="' + i + '" aria-label="מחיקת שלב">' + ic("x") + "</button></div>"; }).join("") +
     '</div><label for="subAdd" class="sr">שלב חדש</label><input class="sub-add" id="subAdd" placeholder="+ הוספת שלב (Enter)"></div>';
+  if (isSh(S.detailId)) { var mn = t.memberNames || {}, others = (t.members || []).filter(function (x) { return x !== S.uid; }).map(function (x) { return mn[x] || "שותף"; }); h += '<div class="shbox">👥 משימה משותפת עם <b>' + esc(others.join(", ")) + "</b>" + (t.doneBy && t.done ? " · סומנה כבוצעה על ידי " + esc(t.doneBy) : "") + '<button class="linkbtn" data-dact="unshare">להפוך לפרטית שלי</button></div>'; }
+  else if (partners().length) h += '<div class="shbtns">' + partners().map(function (p) { return '<button class="btn plain" data-dact="share" data-uid="' + esc(p.uid) + '">👥 לשתף עם ' + esc(p.name || "השותף") + "</button>"; }).join("") + "</div>";
   h += S.folOpen === S.detailId ? followFormHtml(t) : '<button class="btn folbtn" data-dact="folOpen">🔁 ' + (t.follow && !t.follow.closed ? "במעקב: לבדוק " + (t.follow.at ? relDate(t.follow.at) : "") + " · עריכה" : t.done ? "להעביר למעקב" : "מעקב: עשיתי ומחכה, או לקבוע מראש") + "</button>";
   h += '<div class="d-row"><span class="lab">' + ic("note") + 'הערות</span><label for="dNotes" class="sr">הערות</label><textarea class="d-notes" id="dNotes" placeholder="פרטים, טלפון, קישור…">' + esc(t.notes || "") + "</textarea></div>";
   h += "</div>";
@@ -1838,6 +1861,7 @@ function buildDetail() {
 }
 function autosize(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
 function dPatch(patch, rebuild) { if (!S.detailId) return; save(S.detailId, patch); if (rebuild) buildDetail(); }
+function confirmLite(msg) { try { return window.confirm(msg); } catch (e) { return true; } }
 function folSync() { var d = S.folDraft || (S.folDraft = {}); var n = document.getElementById("folNote"), dt = document.getElementById("folDate"), tm = document.getElementById("folTime"); if (n) d.note = n.value; if (dt && dt.value) d.at = dt.value; if (tm) d.time = tm.value; }
 function flushDetail() {
   if (!dTimer || !S.detailId) return;
@@ -1887,6 +1911,8 @@ dEl.addEventListener("click", function (e) {
   else if (a === "subDel") { flushDetail(); t = S.tasks[S.detailId]; var k = +b.getAttribute("data-i"); dPatch({ subs: (t.subs || []).filter(function (s, j) { return j !== k; }) }, true); }
   else if (a === "del") removeTask(S.detailId);
   else if (a === "imp") dPatch({ imp: !t.imp }, true);
+  else if (a === "share") { flushDetail(); var sid = S.detailId; closeDetail(); shareTask(sid, b.getAttribute("data-uid")); }
+  else if (a === "unshare") { if (confirmLite("המשימה תעבור אליך בלבד ותיעלם אצל השותף. להמשיך?")) { var uid0 = S.detailId; closeDetail(); unshareTask(uid0); } }
   else if (a === "folOpen") { flushDetail(); S.folOpen = S.detailId; S.folDraft = null; buildDetail(); var fn = document.getElementById("folNote"); if (fn) fn.focus(); }
   else if (a === "folCancel") { S.folOpen = null; buildDetail(); }
   else if (a === "folAt") { folSync(); S.folDraft.at = b.getAttribute("data-v"); buildDetail(); }
@@ -2063,6 +2089,10 @@ document.addEventListener("click", function (e) {
   else if (a === "planSkip") { lsSet("myday-plan-skip", T()); render(); }
   else if (a === "groupBy") { S.groupBy = b.getAttribute("data-v"); lsSet("myday-groupby", S.groupBy); render(); }
   else if (a === "wkPlan") { var twid = b.getAttribute("data-id"); if (S.tasks[twid]) { save(twid, { week: b.getAttribute("data-w"), date: "", time: "" }); toast("נוסף לתכנון השבוע ✓"); } }
+  else if (a === "inviteMake") inviteMake();
+  else if (a === "inviteWA") window.open("https://wa.me/?text=" + encodeURIComponent(inviteText()), "_blank");
+  else if (a === "inviteCopy") { try { navigator.clipboard.writeText(inviteText()); toast("הקישור הועתק ✓"); } catch (e) { toast(appUrl() + "?join=" + S.myInvite); } }
+  else if (a === "partnerDel") { var pu = b.getAttribute("data-uid"); putSet("partners", partners().filter(function (x) { return x.uid !== pu; })); toast("השותף הוסר. משימות שכבר משותפות נשארות."); }
   else if (a === "tlist") { var lkk = LK[b.getAttribute("data-k")]; if (lkk) { S.tl = { title: lkk.title, ids: lkk.ids.slice(), back: S.view }; go("tlist"); } }
   else if (a === "repPrev") { S.repOff = (S.repOff || 0) - 1; render(); }
   else if (a === "repNext") { S.repOff = Math.min(0, (S.repOff || 0) + 1); render(); }
@@ -2128,6 +2158,7 @@ document.addEventListener("submit", function (e) {
     return;
   }
   if (e.target.id === "folNew") { folNewSubmit(e); return; }
+  if (e.target.id === "joinForm") { e.preventDefault(); joinWithCode(document.getElementById("joinCode").value); return; }
   if (e.target.id === "wkAdd") {
     e.preventDefault(); var wt = document.getElementById("wkAddT").value.trim(); if (!wt) return;
     var r = parseQuick(wt);
@@ -2352,7 +2383,7 @@ contentEl.addEventListener("touchend", function (e) {
   if (S.view === "today") S.dayOff = Math.max(-7, (S.dayOff || 0) + dir);
   else if (S.view === "cal") S.calStart = ymd(addD(pd(S.calStart || T()), -dir));
   else if (S.view === "up") S.upOff = Math.max(0, (S.upOff || 0) + dir);
-  else if (S.view === "dayrep") { var nr = (S.repOff || 0) + dir; if (nr > 0) return; S.repOff = nr; }
+  else if (S.view === "dayrep") { var nr = (S.repOff || 0) - dir; if (nr > 0) return; S.repOff = nr; }
   else {
     var cur = S.view === "project" ? SW_ORDER.indexOf("projects") : SW_ORDER.indexOf(S.view) >= 0 ? SW_ORDER.indexOf(S.view) : SW_ORDER.length - 1;
     var n = cur + (dx > 0 ? 1 : -1);
@@ -3027,6 +3058,7 @@ function viewMore() {
   var h = '<div class="tools">' + TOOLS.map(function (t) { return '<button class="tool" data-act="go" data-view="' + t.v + '">' + ic(t.i) + "<b>" + t.n + "</b><span>" + t.d + "</span></button>"; }).join("") +
     '<button class="tool" data-act="plan">' + ic("sun") + "<b>תכנון היום</b><span>לעבור על מה שמחכה להחלטה</span></button>" +
     '<button class="tool" data-act="shutdown"><span style="font-size:22px">🌙</span><b>סגירת היום</b><span>מה הספקתי, מה למחר, והצפרדע של מחר</span></button></div>';
+  h += partnerHtml();
   var fr = friend();
   h += '<section class="sec"><div class="sec-h"><span class="shic" style="--c:#25a244">🤝</span><span>חבר למחויבות</span></div><div class="card backup"><p>' + (fr && fr.phone ? "החבר שלך: <b>" + esc(fr.name || "") + "</b> · " + esc(fr.phone) + ". בכל משימה יש כפתור \"🤝 לשתף חבר\", שפותח הודעה מוכנה בווטסאפ." : "בחר חבר שיחזיק אותך: מספרים לו מה מתחייבים לעשות, או עובדים יחד בזמן אמת. הפרטים נשמרים רק בחשבון שלך.") + "</p>" + friendForm() + "</div></section>";
   h += '<section class="sec"><div class="sec-h"><span>גיבוי</span></div><div class="card backup"><p>הורדת כל המשימות, הפרויקטים וההרגלים לקובץ במחשב או בטלפון. אפשר לשחזר ממנו בכל רגע.</p><div class="row2"><button class="btn" data-act="bkDown">' + ic("download") + 'הורדת גיבוי</button><button class="btn" data-act="bkUp">' + ic("upload") + "שחזור מגיבוי</button></div></div></section>";
@@ -3981,6 +4013,59 @@ function followFormHtml(t) {
     '<div class="folchosen">המעקב יקפוץ לך: <b>יום ' + DAYS[pd(FD.at).getDay()] + ", " + pd(FD.at).getDate() + "." + (pd(FD.at).getMonth() + 1) + " (" + relDate(FD.at) + ")</b></div>" +
     '<label for="folTime">שעה <small>(לא חובה)</small></label><input type="time" id="folTime" class="sub-add" value="' + esc(FD.time) + '">' +
     '<div class="row2" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn primary" data-dact="folSave">' + ic("check") + (t.done ? "שמירה למעקב" : "סימון כבוצעה + מעקב") + "</button>" + (t.done ? "" : '<button class="btn" data-dact="folSave" data-keep="1">🔁 רק לקבוע מעקב (המשימה נשארת פתוחה)</button>') + '<button class="btn plain" data-dact="folCancel">ביטול</button></div></div>';
+}
+
+/* ================= v34: partners + shared tasks ================= */
+function partners() { return settingsArr("partners"); }
+function isSh(id) { return String(id).indexOf("sh_") === 0; }
+function newCode() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = ""; for (var i = 0; i < 6; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+function appUrl() { return location.origin + location.pathname; }
+function partnerHtml() {
+  var ps = partners(), inv = S.myInvite;
+  var h = '<section class="sec"><div class="sec-h"><span class="shic" style="--c:#3a73c9">👥</span><span>שותפים: משימות משותפות</span></div><div class="card pcard">' +
+    "<p>כל אחד נכנס לאפליקציה עם חשבון Google משלו, ויש לו משימות, יומן, פרויקטים והרגלים <b>רק שלו</b>. אחרי שמתחברים כשותפים, אפשר לבחור משימות מסוימות שיהיו <b>משותפות</b>: שניכם רואים אותן, ושניכם יכולים לעדכן ולסמן.</p>";
+  if (S.shareErr) h += '<p class="shwarn">⚠️ המשימות המשותפות עוד לא פעילות: צריך לעדכן פעם אחת את חוקי האבטחה ב-Firebase (ההסבר אצל Claude).</p>';
+  if (ps.length) h += '<div class="plist">' + ps.map(function (p) { return '<div class="prow"><span class="pav">' + esc((p.name || p.email || "?").charAt(0)) + "</span><span><b>" + esc(p.name || "שותף") + "</b><small>" + esc(p.email || "") + '</small></span><button class="linkbtn danger" data-act="partnerDel" data-uid="' + esc(p.uid) + '">הסרה</button></div>'; }).join("") + "</div>";
+  h += '<div class="pinvite"><b>להזמין שותף/ה</b><p class="mhint" style="margin:0">שלח לו/לה את הקישור. אחרי שייכנס עם חשבון Google משלו, תהיו מחוברים.</p>' +
+    (inv ? '<div class="pcode">' + inv + '</div><div class="row2" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="inviteWA">שליחה בוואטסאפ</button><button class="btn" data-act="inviteCopy">העתקת הקישור</button></div>' : '<button class="btn primary" data-act="inviteMake">' + ic("plus") + "יצירת קישור הזמנה</button>") +
+    '</div><form class="pjoin" id="joinForm"><b>קיבלתי קוד הזמנה</b><div style="display:flex;gap:8px;min-width:0"><input id="joinCode" placeholder="למשל: K7M2QX" maxlength="8" autocomplete="off" style="text-transform:uppercase;width:auto;min-width:0;flex:1"><button class="btn" type="submit">התחברות</button></div></form></div></section>';
+  return h;
+}
+function inviteMake() {
+  if (!fsdb || !auth.currentUser) return;
+  var code = newCode(), u = auth.currentUser;
+  fsdb.collection("invites").doc(code).set({ from: u.uid, fromName: u.displayName || "", fromEmail: u.email || "", created: Date.now(), to: "" }).then(function () { S.myInvite = code; lsSet("myday-invite", code); render(); }).catch(function (e) { console.error(e); S.shareErr = true; toast("לא הצלחתי ליצור הזמנה. צריך לעדכן את חוקי האבטחה ב-Firebase."); render(); });
+}
+function inviteText() { return "היי! הזמנתי אותך לאפליקציית המשימות שלי, כדי שנוכל לשתף משימות. כל אחד מקבל אפליקציה משלו, ורק משימות שנבחר יהיו משותפות.\nלהצטרפות: " + appUrl() + "?join=" + S.myInvite; }
+function joinWithCode(code) {
+  code = String(code || "").trim().toUpperCase(); if (!code || !fsdb || !auth.currentUser) return;
+  var u = auth.currentUser, ref = fsdb.collection("invites").doc(code);
+  ref.get().then(function (d) {
+    if (!d.exists) { toast("הקוד לא נמצא. בדוק שהקלדת נכון."); return; }
+    var x = d.data(); if (x.from === u.uid) { toast("זה הקוד שלך. שלח אותו לשותף."); return; }
+    return ref.update({ to: u.uid, toName: u.displayName || "", toEmail: u.email || "" }).then(function () {
+      addPartner({ uid: x.from, name: x.fromName, email: x.fromEmail }); toast("👥 התחברתם! עכשיו אפשר לשתף משימות עם " + (x.fromName || "השותף"));
+    });
+  }).catch(function (e) { console.error(e); S.shareErr = true; toast("ההצטרפות לא הצליחה. ייתכן שצריך לעדכן את חוקי האבטחה ב-Firebase."); render(); });
+}
+function addPartner(p) { var ps = partners(); if (ps.some(function (x) { return x.uid === p.uid; })) return; putSet("partners", ps.concat([p])); }
+function watchInvites(uid) {
+  try {
+    return fsdb.collection("invites").where("from", "==", uid).onSnapshot(function (snap) {
+      snap.forEach(function (d) { var x = d.data(); if (x.to) { addPartner({ uid: x.to, name: x.toName, email: x.toEmail }); d.ref.delete().catch(function () {}); if (S.myInvite === d.id) { S.myInvite = ""; lsSet("myday-invite", ""); } toast("👥 " + (x.toName || "השותף") + " הצטרף/ה. אפשר לשתף משימות"); } });
+    }, function () {});
+  } catch (e) { return function () {}; }
+}
+function shareTask(id, partnerUid) {
+  var t = S.tasks[id], p = partners().filter(function (x) { return x.uid === partnerUid; })[0]; if (!t || !p || !auth.currentUser) return;
+  var u = auth.currentUser, data = clean(Object.assign({}, t));
+  delete data._sh; data.members = [u.uid, p.uid]; data.memberNames = {}; data.memberNames[u.uid] = u.displayName || "אני"; data.memberNames[p.uid] = p.name || "שותף"; data.sharedBy = u.uid; data.proj = ""; data.sec = ""; data.inbox = false;
+  var nid = newId();
+  fsdb.collection("shared").doc(nid).set(data).then(function () { store.del(id); toast("👥 המשימה משותפת עכשיו עם " + (p.name || "השותף")); }).catch(function (e) { console.error(e); S.shareErr = true; toast("השיתוף לא הצליח. צריך לעדכן את חוקי האבטחה ב-Firebase."); render(); });
+}
+function unshareTask(id) {
+  var t = S.tasks[id]; if (!t) return; var data = clean(Object.assign({}, t)); ["_sh", "members", "memberNames", "sharedBy", "doneBy"].forEach(function (k) { delete data[k]; });
+  store.put(newId(), data); store.del(id); toast("המשימה הועברה אליך בלבד");
 }
 
 /* ---------------- boot ---------------- */
