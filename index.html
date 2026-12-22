@@ -689,6 +689,22 @@ body.ldragging .dz.zover, .dz.zover { background: var(--accent); color: var(--ac
 .fmc.past { opacity: .45; } .fmc.today { border: 2px solid var(--accent); font-weight: 700; } .fmc.has { background: color-mix(in srgb, #e0a800 18%, var(--surface)); }
 .fmc.on { background: #e0a800; color: #fff; border-color: #e0a800; } .fmc i { position: absolute; top: 2px; inset-inline-end: 3px; font-style: normal; font-size: 10px; font-weight: 700; color: #b07d00; } .fmc.on i { color: #fff; }
 .pcard { padding: 14px; display: block; } .pcard p { margin: 0 0 8px; line-height: 1.6; } .pcard .btn { justify-content: center; }
+.attrow { align-items: flex-start; flex-direction: column; gap: 8px; } .atts { display: flex; flex-wrap: wrap; gap: 8px; } .atts:empty { display: none; }
+.att { position: relative; } .attimg { width: 76px; height: 76px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); padding: 0; background: var(--surface-2); font-size: 28px; display: grid; place-items: center; }
+.attimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attf { display: flex; align-items: center; gap: 8px; max-width: 240px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); text-align: start; }
+.attf span { font-size: 20px; } .attf b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; } .attf small { color: var(--muted); font-size: 11.5px; }
+.attx { position: absolute; top: -7px; inset-inline-end: -7px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--ink); color: var(--surface); font-size: 14px; line-height: 1; display: grid; place-items: center; }
+.attbtns { display: flex; gap: 6px; flex-wrap: wrap; } .attbtns label.btn { cursor: pointer; }
+.attlink { display: grid; gap: 6px; width: 100%; } .attlink input { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 16px; background: var(--surface-2); }
+.attviewer { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.88); display: grid; grid-template-rows: auto 1fr; } .attviewer[hidden] { display: none; }
+.attviewer img { max-width: 100%; max-height: 100%; margin: auto; object-fit: contain; align-self: center; justify-self: center; }
+.avbar { display: flex; gap: 8px; align-items: center; padding: 10px; color: #fff; } .avbar .avname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.dropbar.three { grid-template-columns: 1fr 1fr 1fr; }
+.focussum { margin-top: 12px; font-weight: 700; color: var(--muted); font-size: 14px; }
+.focusrow { border-top: 1px solid var(--line); } .focusrow:first-child { border-top: 0; } .focusrow .trow { border-top: 0 !important; }
+.fwhy { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 14px 8px; font-size: 12px; color: var(--muted); } .fbtns { display: flex; gap: 2px; }
 .shtag { background: color-mix(in srgb, #3a73c9 14%, var(--surface)); color: #2c5aa0; border-radius: 999px; padding: 0 7px; font-weight: 700; font-size: 11.5px; }
 .shbox { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #3a73c9 10%, var(--surface)); font-size: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .shbtns { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; } .shbtns .btn { border-color: color-mix(in srgb, #3a73c9 40%, var(--line)); }
@@ -905,7 +921,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch
 /* ---------------- storage ---------------- */
 function notice(msg) { var n = document.getElementById("notice"); n.hidden = !msg; n.textContent = msg || ""; }
 
-var APP_VERSION = "34";
+var APP_VERSION = "36";
 var FB_CONFIG = {
   apiKey: "AIzaSyA4HSN0QWBiOaNb0mTLwANyqkb7RTybdzk",
   authDomain: "loz-and-mecimot.firebaseapp.com",
@@ -1167,6 +1183,7 @@ function taskRow(t, o) {
   if (t.follow && !t.follow.closed) meta.push('<span class="trig" style="color:#b07d00">🔁 במעקב' + (t.follow.at ? " עד " + relDate(t.follow.at) : "") + "</span>");
   if (t.first && !t.done && !(t.subs || []).some(function (s) { return s.t === t.first && s.d; })) meta.push('<span class="trig">👣 ' + esc(t.first) + "</span>");
   if (t.shared) meta.push("<span>🤝</span>");
+  if ((t.atts || []).length) meta.push("<span>📎 " + t.atts.length + "</span>");
   if (t._sh) meta.push('<span class="shtag">👥 משותף' + (t.done && t.doneBy ? " · " + esc(t.doneBy) : "") + "</span>");
   if (t.status === "waiting") meta.push("<span>⏳ מחכה</span>");
   if (t.status === "someday") meta.push("<span>💭 אולי פעם</span>");
@@ -1424,6 +1441,7 @@ function renderTop() {
   } else if (S.view === "inbox") { h = '<div class="tt"><h1>הסל</h1><span class="sub">כאן נכנס הכול, ומכאן ממיינים</span></div>' + searchBtn;
   } else if (S.view === "progress") { h = '<div class="tt"><h1>התקדמות ותגים</h1><span class="sub">נקודות, רמות, רצף ימים ותגים</span></div>' + searchBtn;
   } else if (S.view === "later") { h = '<button class="iconbtn" data-act="go" data-view="today" aria-label="חזרה להיום">' + ic("back") + '</button><div class="tt"><h1>משימות להמשך</h1><span class="sub">כל מה שעוד אין לו תאריך, לפי נושאים</span></div>' + searchBtn;
+  } else if (S.view === "focus") { var ftp = topicById(S.focusTopic || "fin"); h = '<div class="tt"><h1>' + (ftp.icon || "#") + " " + esc(ftp.name) + '</h1><span class="sub">כל המשימות בנושא, ממקום אחד</span></div>' + searchBtn;
   } else if (S.view === "tlist") { h = '<button class="iconbtn" data-act="go" data-view="' + esc((S.tl && S.tl.back) || "week") + '" aria-label="חזרה">' + ic("back") + '</button><div class="tt"><h1>' + esc((S.tl && S.tl.title) || "") + '</h1><span class="sub">' + ((S.tl && S.tl.ids.length) || 0) + " משימות</span></div>" + searchBtn;
   } else if (S.view === "dayrep") { h = '<div class="tt"><h1>סיכום יום</h1><span class="sub">מה עשיתי בכל יום</span></div>' + searchBtn;
   } else if (S.view === "follow") { h = '<div class="tt"><h1>🔁 מעקב</h1><span class="sub">משימות שמחכות למישהו אחר</span></div>' + searchBtn;
@@ -1719,6 +1737,7 @@ function render() {
   else if (S.view === "matrix") c.innerHTML = viewMatrix();
   else if (S.view === "habits") c.innerHTML = viewHabits();
   else if (S.view === "dups") c.innerHTML = viewDups();
+  else if (S.view === "focus") c.innerHTML = viewFocus();
   else if (S.view === "tlist") c.innerHTML = viewTList();
   else if (S.view === "dayrep") c.innerHTML = viewDayRep();
   else if (S.view === "follow") c.innerHTML = viewFollow();
@@ -1731,7 +1750,7 @@ function render() {
   else if (S.view === "progress") c.innerHTML = viewProgress();
   else if (S.view === "inbox") c.innerHTML = viewInbox();
   c.className = "content" + (S.view === "cal" ? " flush" : "");
-  hideComposer = ["more", "habits", "week", "templates", "tags", "progress", "follow", "dayrep", "dups"].indexOf(S.view) >= 0;
+  hideComposer = ["more", "habits", "week", "templates", "tags", "progress", "follow", "dayrep", "dups", "focus"].indexOf(S.view) >= 0;
   document.getElementById("composer").style.display = (S.view === "projects" && !isPhone()) || hideComposer ? "none" : "";
   document.getElementById("fab").style.display = hideComposer || S.view === "matrix" ? "none" : "";
   c.scrollTop = keep;
@@ -1853,6 +1872,7 @@ function buildDetail() {
   else if (partners().length) h += '<div class="shbtns">' + partners().map(function (p) { return '<button class="btn plain" data-dact="share" data-uid="' + esc(p.uid) + '">👥 לשתף עם ' + esc(p.name || "השותף") + "</button>"; }).join("") + "</div>";
   h += S.folOpen === S.detailId ? followFormHtml(t) : '<button class="btn folbtn" data-dact="folOpen">🔁 ' + (t.follow && !t.follow.closed ? "במעקב: לבדוק " + (t.follow.at ? relDate(t.follow.at) : "") + " · עריכה" : t.done ? "להעביר למעקב" : "מעקב: עשיתי ומחכה, או לקבוע מראש") + "</button>";
   h += '<div class="d-row"><span class="lab">' + ic("note") + 'הערות</span><label for="dNotes" class="sr">הערות</label><textarea class="d-notes" id="dNotes" placeholder="פרטים, טלפון, קישור…">' + esc(t.notes || "") + "</textarea></div>";
+  h += attsHtml(t, S.detailId);
   h += "</div>";
   var created = t.created ? new Date(t.created) : null;
   h += '<div class="d-foot"><span class="meta">' + (created ? "נוצרה " + created.getDate() + "." + (created.getMonth() + 1) : "") + (t.rep && t.lastDone ? " · בוצעה לאחרונה " + relDate(ymd(new Date(t.lastDone))) : "") + '</span><button class="btn" data-dact="cls">' + ic("target") + 'מיון</button><button class="btn" data-dact="refl">🧭 מה עוצר אותי?</button><button class="btn" data-dact="share">🤝 לשתף חבר</button><button class="btn" data-dact="tpl">' + ic("copy") + 'שמירה כתבנית</button><button class="btn" data-dact="focus">' + ic("timer") + 'פוקוס</button><button class="btn danger" data-dact="del">' + ic("trash") + "מחיקה</button></div>";
@@ -1911,6 +1931,15 @@ dEl.addEventListener("click", function (e) {
   else if (a === "subDel") { flushDetail(); t = S.tasks[S.detailId]; var k = +b.getAttribute("data-i"); dPatch({ subs: (t.subs || []).filter(function (s, j) { return j !== k; }) }, true); }
   else if (a === "del") removeTask(S.detailId);
   else if (a === "imp") dPatch({ imp: !t.imp }, true);
+  else if (a === "attView") attView(S.detailId, b.getAttribute("data-a"));
+  else if (a === "attDel") { if (confirmLite("למחוק את הקובץ?")) attDel(S.detailId, b.getAttribute("data-a")); }
+  else if (a === "attLink") { flushDetail(); S.attLinkOpen = S.attLinkOpen === S.detailId ? null : S.detailId; buildDetail(); var au = document.getElementById("attUrl"); if (au) au.focus(); }
+  else if (a === "attLinkSave") {
+    var url = (document.getElementById("attUrl").value || "").trim(), nm = (document.getElementById("attUrlName").value || "").trim();
+    if (!url) return; if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+    var nmx = nm || url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0];
+    save(S.detailId, { atts: (t.atts || []).concat([{ id: newId(), kind: "link", name: nmx, url: url }]) }); S.attLinkOpen = null; buildDetail(); toast("🔗 הקישור נוסף");
+  }
   else if (a === "share") { flushDetail(); var sid = S.detailId; closeDetail(); shareTask(sid, b.getAttribute("data-uid")); }
   else if (a === "unshare") { if (confirmLite("המשימה תעבור אליך בלבד ותיעלם אצל השותף. להמשיך?")) { var uid0 = S.detailId; closeDetail(); unshareTask(uid0); } }
   else if (a === "folOpen") { flushDetail(); S.folOpen = S.detailId; S.folDraft = null; buildDetail(); var fn = document.getElementById("folNote"); if (fn) fn.focus(); }
@@ -2093,6 +2122,10 @@ document.addEventListener("click", function (e) {
   else if (a === "inviteWA") window.open("https://wa.me/?text=" + encodeURIComponent(inviteText()), "_blank");
   else if (a === "inviteCopy") { try { navigator.clipboard.writeText(inviteText()); toast("הקישור הועתק ✓"); } catch (e) { toast(appUrl() + "?join=" + S.myInvite); } }
   else if (a === "partnerDel") { var pu = b.getAttribute("data-uid"); putSet("partners", partners().filter(function (x) { return x.uid !== pu; })); toast("השותף הוסר. משימות שכבר משותפות נשארות."); }
+  else if (a === "focusTopic") { S.focusTopic = b.getAttribute("data-v"); render(); }
+  else if (a === "topicNew") { S.topicNew = !S.topicNew; render(); }
+  else if (a === "focusDate") { var fdid = b.getAttribute("data-id"), fdd = b.getAttribute("data-d"); save(fdid, { date: fdd }); toast("נקבע ל" + relDate(fdd) + " ✓"); }
+  else if (a === "focusEx") { var ftid = (S.focusTopic || "fin"), fx = Object.assign({}, S.settings.focusEx || {}); fx[ftid] = (fx[ftid] || []).concat([b.getAttribute("data-id")]); store.putSettings({ focusEx: fx }); toast("הוסרה מהרשימה (המשימה עצמה לא נמחקה)"); }
   else if (a === "tlist") { var lkk = LK[b.getAttribute("data-k")]; if (lkk) { S.tl = { title: lkk.title, ids: lkk.ids.slice(), back: S.view }; go("tlist"); } }
   else if (a === "repPrev") { S.repOff = (S.repOff || 0) - 1; render(); }
   else if (a === "repNext") { S.repOff = Math.min(0, (S.repOff || 0) + 1); render(); }
@@ -2158,6 +2191,8 @@ document.addEventListener("submit", function (e) {
     return;
   }
   if (e.target.id === "folNew") { folNewSubmit(e); return; }
+  if (e.target.id === "topicForm") { e.preventDefault(); var tn = document.getElementById("tpName").value.trim(), tw = document.getElementById("tpWords").value.split(/[,،\n]+/).map(function (x) { return x.trim(); }).filter(Boolean); if (!tn) return; var nt = { id: "tp" + newId(), name: tn, icon: "#", words: tw.length ? tw : [tn] }; putSet("topics", settingsArr("topics").concat([nt])); S.topicNew = false; S.focusTopic = nt.id; render(); return; }
+  if (e.target.id === "focusAdd") { e.preventDefault(); var fat = document.getElementById("focusAddT").value.trim(); if (!fat) return; var ftp2 = topicById(S.focusTopic || "fin"), r = parseQuick(fat); store.put(newId(), { title: r.title || fat, notes: "", date: r.date || "", time: r.time || "", dur: r.dur || 0, pri: r.pri || 0, proj: "", rep: "", subs: [], done: false, doneAt: 0, created: Date.now(), order: Date.now(), due: "", tags: (r.tags || []).concat([ftp2.name]), imp: false, inbox: false }); toast("נוספה ✓"); setTimeout(function () { var i = document.getElementById("focusAddT"); if (i) i.focus(); }, 60); return; }
   if (e.target.id === "joinForm") { e.preventDefault(); joinWithCode(document.getElementById("joinCode").value); return; }
   if (e.target.id === "wkAdd") {
     e.preventDefault(); var wt = document.getElementById("wkAddT").value.trim(); if (!wt) return;
@@ -3050,6 +3085,7 @@ var TOOLS = [
   { v: "templates", n: "תבניות", d: "רשימות שלבים מוכנות", i: "copy" },
   { v: "tags", n: "תגיות", d: "‎@טלפון, ‎@מחשב ועוד", i: "tag" },
   { v: "later", n: "משימות להמשך", d: "כל מה שבלי תאריך, לפי נושאים", i: "subs" },
+  { v: "focus", n: "ריכוז לפי נושא", d: "כל משימות הכספים (או נושא אחר) במקום אחד", i: "target" },
   { v: "dups", n: "משימות כפולות", d: "למצוא משימות שנרשמו פעמיים", i: "search" },
   { v: "dayrep", n: "סיכום יום", d: "מה עשיתי בכל יום, גם בימים שעברו", i: "check" },
   { v: "follow", n: "מעקב", d: "משימות שמחכות למישהו אחר", i: "rep" }
@@ -4061,12 +4097,151 @@ function shareTask(id, partnerUid) {
   var u = auth.currentUser, data = clean(Object.assign({}, t));
   delete data._sh; data.members = [u.uid, p.uid]; data.memberNames = {}; data.memberNames[u.uid] = u.displayName || "אני"; data.memberNames[p.uid] = p.name || "שותף"; data.sharedBy = u.uid; data.proj = ""; data.sec = ""; data.inbox = false;
   var nid = newId();
-  fsdb.collection("shared").doc(nid).set(data).then(function () { store.del(id); toast("👥 המשימה משותפת עכשיו עם " + (p.name || "השותף")); }).catch(function (e) { console.error(e); S.shareErr = true; toast("השיתוף לא הצליח. צריך לעדכן את חוקי האבטחה ב-Firebase."); render(); });
+  fsdb.collection("shared").doc(nid).set(data).then(function () { copyAtts(id, fsdb.collection("shared").doc(nid).collection("files"), t.atts); store.del(id); toast("👥 המשימה משותפת עכשיו עם " + (p.name || "השותף")); }).catch(function (e) { console.error(e); S.shareErr = true; toast("השיתוף לא הצליח. צריך לעדכן את חוקי האבטחה ב-Firebase."); render(); });
 }
+function copyAtts(fromId, toCol, atts) { (atts || []).forEach(function (a) { if (a.kind === "link") return; attGet(fromId, a.id).then(function (du) { if (du) toCol.doc(a.id).set({ data: du, name: a.name, type: a.type || "", created: Date.now() }).catch(function () {}); }).catch(function () {}); }); }
 function unshareTask(id) {
   var t = S.tasks[id]; if (!t) return; var data = clean(Object.assign({}, t)); ["_sh", "members", "memberNames", "sharedBy", "doneBy"].forEach(function (k) { delete data[k]; });
-  store.put(newId(), data); store.del(id); toast("המשימה הועברה אליך בלבד");
+  var nid2 = newId(); copyAtts(id, fsdb.collection("users").doc(S.uid).collection("files"), t.atts); store.put(nid2, data); store.del(id); toast("המשימה הועברה אליך בלבד");
 }
+
+/* ================= v35: attachments (images, files, links) ================= */
+var ATT_MAX = 700 * 1024, ATT_CACHE = {};
+function attCol(taskId) {
+  if (isSh(taskId)) return fsdb.collection("shared").doc(taskId.slice(3)).collection("files");
+  return fsdb.collection("users").doc(S.uid).collection("files");
+}
+function fmtSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB"; }
+function attIcon(a) { return a.kind === "link" ? "🔗" : /pdf/.test(a.type) ? "📕" : /word|document/.test(a.type) ? "📘" : /sheet|excel/.test(a.type) ? "📗" : /audio/.test(a.type) ? "🎵" : /video/.test(a.type) ? "🎬" : "📄"; }
+function attsHtml(t, id) {
+  var A = t.atts || [];
+  var h = '<div class="d-row attrow"><span class="lab">📎 קבצים</span><div class="atts">';
+  h += A.map(function (a) {
+    if (a.kind === "img") return '<div class="att img" data-att="' + esc(a.id) + '"><button class="attimg" data-dact="attView" data-a="' + esc(a.id) + '" aria-label="' + esc(a.name) + '">' + (a.thumb ? '<img src="' + a.thumb + '" alt="">' : "🖼️") + '</button><button class="attx" data-dact="attDel" data-a="' + esc(a.id) + '" aria-label="מחיקה">×</button></div>';
+    return '<div class="att file"><button class="attf" data-dact="attView" data-a="' + esc(a.id) + '"><span>' + attIcon(a) + "</span><b>" + esc(a.name) + "</b>" + (a.size ? "<small>" + fmtSize(a.size) + "</small>" : "") + '</button><button class="attx" data-dact="attDel" data-a="' + esc(a.id) + '" aria-label="מחיקה">×</button></div>';
+  }).join("");
+  h += '</div><div class="attbtns"><label class="btn">📷 תמונה<input type="file" accept="image/*" multiple hidden data-attin="img"></label><label class="btn">📄 קובץ<input type="file" multiple hidden data-attin="file"></label><button class="btn" data-dact="attLink">🔗 קישור</button></div>' +
+    (S.attLinkOpen === id ? '<div class="attlink"><input id="attUrl" placeholder="הדבק כאן קישור (למשל מ-Google Drive)" autocomplete="off"><input id="attUrlName" placeholder="שם (לא חובה)" autocomplete="off"><button class="btn primary" data-dact="attLinkSave">הוספה</button></div>' : "") +
+    '<p class="mhint" style="margin:4px 0 0">תמונות נשמרות בגודל מוקטן. קבצים עד ' + fmtSize(ATT_MAX) + '. לקובץ גדול יותר, שמור אותו ב-Google Drive וצרף קישור. אפשר גם להדביק תמונה (Ctrl+V).</p></div>';
+  return h;
+}
+function readAsDataURL(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(file); }); }
+function shrinkImage(dataUrl, max, q) {
+  return new Promise(function (res) {
+    var im = new Image(); im.onload = function () {
+      var w = im.width, hh = im.height, k = Math.min(1, max / Math.max(w, hh)); var c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(hh * k);
+      var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", q));
+    }; im.onerror = function () { res(null); }; im.src = dataUrl;
+  });
+}
+function addAttachments(taskId, files, kind) {
+  var t = S.tasks[taskId]; if (!t || !files || !files.length || !fsdb || !S.uid) return;
+  var jobs = Array.prototype.slice.call(files).map(function (f) {
+    var isImg = kind === "img" || /^image\//.test(f.type);
+    return readAsDataURL(f).then(function (du) {
+      if (!isImg) return { du: du, f: f, img: false };
+      return shrinkImage(du, 1600, 0.75).then(function (s) { return s && s.length > ATT_MAX * 1.3 ? shrinkImage(du, 1100, 0.6) : s; }).then(function (s) { return shrinkImage(du, 240, 0.6).then(function (th) { return { du: s || du, f: f, img: true, thumb: th }; }); });
+    });
+  });
+  toast("📎 מצרף…");
+  Promise.all(jobs).then(function (rs) {
+    var added = [], big = [];
+    rs.forEach(function (r) {
+      var bytes = Math.round(r.du.length * 0.75);
+      if (r.du.length > 950000) { big.push(r.f.name); return; }
+      var aid = newId() + added.length; ATT_CACHE[aid] = r.du;
+      attCol(taskId).doc(aid).set({ data: r.du, name: r.f.name || "תמונה", type: r.img ? "image/jpeg" : (r.f.type || ""), task: taskId, created: Date.now() }).catch(function (e) { console.error(e); toast("הקובץ לא נשמר. ייתכן שצריך לעדכן את חוקי האבטחה ב-Firebase."); });
+      added.push({ id: aid, kind: r.img ? "img" : "file", name: r.f.name || "תמונה", type: r.img ? "image/jpeg" : (r.f.type || ""), size: bytes, thumb: r.img ? r.thumb : "" });
+    });
+    var bigMsg = big.length ? "\"" + big.join("\", \"") + "\" גדול מדי (עד " + fmtSize(ATT_MAX) + "). שמור ב-Google Drive וצרף קישור." : "";
+    if (!added.length) { if (bigMsg) toast(bigMsg); return; }
+    var cur = S.tasks[taskId]; save(taskId, { atts: (cur.atts || []).concat(added) });
+    toast("📎 צורפו " + added.length + (added.length === 1 ? " קובץ" : " קבצים") + (bigMsg ? ". " + bigMsg : "")); if (S.detailId === taskId) buildDetail();
+  });
+}
+function attGet(taskId, aid) {
+  if (ATT_CACHE[aid]) return Promise.resolve(ATT_CACHE[aid]);
+  return attCol(taskId).doc(aid).get().then(function (d) { var x = d.exists ? d.data().data : null; if (x) ATT_CACHE[aid] = x; return x; });
+}
+function dataUrlToBlob(du) { var p = du.split(","), mime = (p[0].match(/:(.*?);/) || [])[1] || "application/octet-stream", bin = atob(p[1]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
+function attView(taskId, aid) {
+  var t = S.tasks[taskId], a = (t.atts || []).filter(function (x) { return x.id === aid; })[0]; if (!a) return;
+  if (a.kind === "link") { window.open(a.url, "_blank", "noopener"); return; }
+  var win = a.kind === "img" ? null : window.open("", "_blank");
+  attGet(taskId, aid).then(function (du) {
+    if (!du) { if (win) win.close(); toast("לא הצלחתי לפתוח את הקובץ"); return; }
+    if (a.kind === "img") { var v = document.getElementById("attViewer"); v.querySelector("img").src = du; v.querySelector(".avname").textContent = a.name; v.hidden = false; v.setAttribute("data-t", taskId); v.setAttribute("data-a", aid); return; }
+    var url = URL.createObjectURL(dataUrlToBlob(du));
+    if (win) win.location.href = url; else { var l = document.createElement("a"); l.href = url; l.download = a.name; l.click(); }
+  }).catch(function () { if (win) win.close(); toast("לא הצלחתי לפתוח את הקובץ"); });
+}
+function attDel(taskId, aid) {
+  var t = S.tasks[taskId]; if (!t) return; var a = (t.atts || []).filter(function (x) { return x.id === aid; })[0];
+  save(taskId, { atts: (t.atts || []).filter(function (x) { return x.id !== aid; }) });
+  if (a && a.kind !== "link") attCol(taskId).doc(aid).delete().catch(function () {});
+  if (S.detailId === taskId) buildDetail();
+}
+document.addEventListener("change", function (e) {
+  var k = e.target.getAttribute && e.target.getAttribute("data-attin"); if (!k || !S.detailId) return;
+  flushDetail(); addAttachments(S.detailId, e.target.files, k); e.target.value = "";
+});
+document.addEventListener("paste", function (e) {
+  if (!S.detailId || document.getElementById("detail").hidden) return;
+  var items = (e.clipboardData && e.clipboardData.items) || [], fs = [];
+  for (var i = 0; i < items.length; i++) if (items[i].kind === "file") { var f = items[i].getAsFile(); if (f) fs.push(f); }
+  if (fs.length) { e.preventDefault(); flushDetail(); addAttachments(S.detailId, fs, ""); }
+});
+(function () {
+  var v = document.createElement("div"); v.id = "attViewer"; v.className = "attviewer"; v.hidden = true;
+  v.innerHTML = '<div class="avbar"><span class="avname"></span><button class="btn" data-av="dl">הורדה</button><button class="btn" data-av="close">סגירה ✕</button></div><img alt="">';
+  document.body.appendChild(v);
+  v.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-av]");
+    if (b && b.getAttribute("data-av") === "dl") { var l = document.createElement("a"); l.href = v.querySelector("img").src; l.download = (v.querySelector(".avname").textContent || "image") + ".jpg"; l.click(); return; }
+    if (!b && e.target.tagName === "IMG") return; v.hidden = true;
+  });
+})();
+
+/* ================= v36: topic focus lists (e.g. כספים) ================= */
+var FIN_WORDS = ["כסף", "כספים", "כספי", "תשלום", "תשלומים", "לשלם", "שילמתי", "חשבונית", "חשבוניות", "קבלה", "קבלות", "בנק", "הבנק", "הוראת קבע", "העברה בנקאית", "אשראי", "הלוואה", "משכנתא", "ביטוח", "ביטוחים", "מס הכנסה", "החזר מס", "מיסים", "מסים", "ביטוח לאומי", "ארנונה", "חשבון חשמל", "חשבון מים", "חשבון גז", "ועד בית", "משכורת", "שכר", "תלוש", "תלושים", "פנסיה", "קרן השתלמות", "קופת גמל", "גמל", "חיסכון", "חסכון", "השקעה", "השקעות", "מניות", "תקציב", "הוצאות", "הכנסות", "דוח שנתי", "דו\"ח", "רואה חשבון", "רואת חשבון", "הנהלת חשבונות", "חוב", "חובות", "החזר", "זיכוי", "מנוי", "ביטול מנוי", "₪", "שקל", "שקלים", "קנס", "אגרה", "פיקדון", "עמלה", "עמלות", "ריבית", "פרמיה", "חשבון בנק", "כרטיס אשראי", "מע\"מ", "מעמ", "נקודות זיכוי", "106", "867", "שומה"];
+var MAS_RE = /(^|[\s,.\-־/(])[והלבש]?מס($|[\s,.\-־/)])/;
+function topicsList() { var ts = settingsArr("topics"); if (!ts.some(function (x) { return x.id === "fin"; })) ts = [{ id: "fin", name: "כספים", icon: "💰", words: FIN_WORDS }].concat(ts); return ts; }
+function topicById(id) { return topicsList().filter(function (x) { return x.id === id; })[0] || topicsList()[0]; }
+function topicMatch(t, tp) {
+  var ex = ((S.settings.focusEx || {})[tp.id] || []); if (ex.indexOf(t.id) >= 0) return "";
+  if ((t.tags || []).indexOf(tp.name) >= 0) return "תגית #" + tp.name;
+  var p = proj(t.proj), sec = p && t.sec ? (p.sections || []).filter(function (s) { return s.id === t.sec; })[0] : null;
+  var place = [p ? p.name : "", sec ? sec.name : ""].join(" ");
+  if (place.indexOf(tp.name) >= 0 || (tp.id === "fin" && /כספ/.test(place))) return "בנושא \"" + (sec ? sec.name : p.name) + "\"";
+  var txt = " " + [t.title, t.notes, (t.subs || []).map(function (s) { return s.t; }).join(" ")].join(" ") + " ";
+  if (tp.id === "fin" && MAS_RE.test(txt)) return "המילה \"מס\"";
+  for (var i = 0; i < (tp.words || []).length; i++) { var w = tp.words[i]; if (w && txt.indexOf(w) >= 0) return "המילה \"" + w + "\""; }
+  return "";
+}
+function viewFocus() {
+  var tp = topicById(S.focusTopic || "fin"), L = list(), m = [];
+  L.forEach(function (t) { if (t.done) return; var why = topicMatch(t, tp); if (why) m.push(Object.assign({}, t, { _why: why })); });
+  var h = '<div class="topchips">' + topicsList().map(function (x) { return '<button class="chip' + (x.id === tp.id ? " on" : "") + '" data-act="focusTopic" data-v="' + esc(x.id) + '">' + (x.icon || "#") + " " + esc(x.name) + "</button>"; }).join("") + '<button class="chip" data-act="topicNew">+ נושא חדש</button></div>';
+  if (S.topicNew) h += '<form class="habform" id="topicForm"><b>נושא חדש לריכוז</b><label for="tpName">שם הנושא</label><input id="tpName" placeholder="למשל: רכב" autocomplete="off"><label for="tpWords">מילים שמזהות משימות בנושא <small>(מופרדות בפסיק)</small></label><input id="tpWords" placeholder="רכב, טסט, מוסך, צמיגים, ביטוח רכב" autocomplete="off"><div class="row2"><button class="btn primary" type="submit">יצירה</button><button class="btn plain" type="button" data-act="topicNew">ביטול</button></div></form>';
+  h += '<p class="mhint">כאן מרוכזות כל המשימות הפתוחות בנושא <b>' + esc(tp.name) + "</b>, מכל המקומות באפליקציה: הסל, היום, ימים קודמים, פרויקטים ומשימות בלי תאריך. זו לא העתקה: כל משימה מופיעה פעם אחת. כשמסמנים שבוצעה כאן, היא מסומנת כבוצעה בכל מקום.</p>";
+  h += '<div class="dropbar three"><div class="dz"' + zoneAttr({ date: T(), time: "keep" }) + ">" + ic("sun") + '<b>להיום</b></div><div class="dz"' + zoneAttr({ date: TM(1), time: "keep" }) + ">" + ic("cal") + '<b>למחר</b></div><div class="dz"' + zoneAttr({ date: TM(2), time: "keep" }) + ">" + ic("cal") + "<b>למחרתיים</b></div></div>";
+  if (!m.length) return h + '<div class="empty">' + emptyArt("done") + "<b>אין משימות פתוחות בנושא הזה</b><span>אפשר להוסיף משימה בשורה למטה, או לתייג משימה קיימת ב-#" + esc(tp.name) + "</span></div>" + focusAddHtml(tp);
+  // duplicates inside the topic
+  var dp = [], ign = dupIgnored();
+  for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) { var key = [m[i].id, m[j].id].sort().join("|"); if (ign.indexOf(key) < 0 && similar(m[i].title, m[j].title) >= 0.55) dp.push({ a: m[i], b: m[j], key: key }); }
+  if (dp.length) h += '<section class="sec"><div class="sec-h">' + shic("search", "#e0a800") + '<span>אולי כפולות?</span><span class="n">' + dp.length + "</span></div>" + dp.slice(0, 6).map(function (p) { return '<div class="card dupcard"><div class="dupside"><b>' + esc(p.a.title) + "</b><small>" + esc(focusWhere(p.a)) + '</small></div><div class="dupvs">או</div><div class="dupside"><b>' + esc(p.b.title) + "</b><small>" + esc(focusWhere(p.b)) + '</small></div><div class="dupbtns"><button class="btn primary" data-act="dupMerge" data-a="' + esc(p.a.id) + '" data-b="' + esc(p.b.id) + '">' + ic("check") + 'זו אותה משימה, לאחד</button><button class="btn plain" data-act="dupKeep" data-k="' + esc(p.key) + '">שונות</button></div></div>'; }).join("") + "</section>";
+  var groups = [["planned", "📅 כבר יש להן יום", function (t) { return t.date && t.date >= T(); }], ["late", "⏰ נשארו מימים קודמים", function (t) { return t.date && t.date < T(); }], ["inbox", "📥 מהסל", function (t) { return !t.date && t.inbox; }], ["rest", "🗂️ בלי תאריך (מפרויקטים ורשימות)", function (t) { return !t.date && !t.inbox; }]];
+  h += '<div class="focussum">' + m.length + " משימות פתוחות בנושא " + esc(tp.name) + (isPhone() ? " · לחיצה ארוכה וגרירה לתיבות למעלה" : " · אפשר לגרור לתיבות למעלה") + "</div>";
+  groups.forEach(function (g) {
+    var G = m.filter(g[2]).sort(function (a, b) { return (a.date || "9") < (b.date || "9") ? -1 : (a.date || "9") > (b.date || "9") ? 1 : (b.pri || 0) - (a.pri || 0); }); if (!G.length) return;
+    h += '<section class="sec"><div class="sec-h"><span>' + g[1] + '</span><span class="n">' + G.length + '</span></div><div class="card"' + zoneAttr({ date: "keep", time: "keep" }) + ">" + G.map(function (t) {
+      return '<div class="focusrow">' + taskRow(S.tasks[t.id] ? Object.assign({ id: t.id }, S.tasks[t.id]) : t, {}) + '<div class="fwhy"><span>זוהתה לפי ' + esc(t._why) + '</span><span class="fbtns"><button class="linkbtn" data-act="focusDate" data-id="' + esc(t.id) + '" data-d="' + TM(1) + '">למחר</button><button class="linkbtn" data-act="focusDate" data-id="' + esc(t.id) + '" data-d="' + TM(2) + '">למחרתיים</button><button class="linkbtn" data-act="focusEx" data-id="' + esc(t.id) + '">לא שייכת</button></span></div></div>';
+    }).join("") + "</div></section>";
+  });
+  return h + focusAddHtml(tp);
+}
+function focusWhere(t) { var p = proj(t.proj); return [t.inbox ? "בסל" : "", t.date ? relDate(t.date) : "", p ? p.name : ""].filter(Boolean).join(" · ") || "בלי תאריך"; }
+function focusAddHtml(tp) { return '<form class="wkadd" id="focusAdd" style="margin-top:14px"><input id="focusAddT" placeholder="משימה חדשה בנושא ' + esc(tp.name) + '…" autocomplete="off"><button class="btn primary" type="submit">' + ic("plus") + "הוספה</button></form>"; }
 
 /* ---------------- boot ---------------- */
 S.calDays = lsGet("myday-caldays", null) || (isPhone() ? 3 : 7);
@@ -4076,7 +4251,7 @@ S.calColor = lsGet("myday-calcolor", "proj");
 S.groupBy = lsGet("myday-groupby", "order");
 S.openTopics = {}; S.dayOff = 0; S.upOff = 0; S.mxMode = lsGet("myday-mxmode", "cards"); S.mxSrc = "inbox"; S.mxI = 0;
 var v0 = lsGet("myday-view", "today");
-if (["today", "cal", "up", "projects", "more", "matrix", "habits", "week", "templates", "tags", "later", "progress", "inbox"].indexOf(v0) >= 0) S.view = v0;
+if (["today", "cal", "up", "projects", "more", "matrix", "habits", "week", "templates", "tags", "later", "progress", "inbox", "focus", "follow", "dayrep"].indexOf(v0) >= 0) S.view = v0;
 var lastDay = T();
 setInterval(function () {
   if (drag || !store) return;
